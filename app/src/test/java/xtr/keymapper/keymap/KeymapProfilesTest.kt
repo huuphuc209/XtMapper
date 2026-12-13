@@ -379,4 +379,29 @@ class KeymapProfilesTest {
         // The subsequent activation read still works.
         assertEquals("com.example.game", keymapProfiles.getProfile(inMemorySelection, false).packageName)
     }
+
+    @Test
+    fun updateMouseAimSensitivityPreservesProfileLinesAndMetadata() {
+        val initial = setOf(
+            "APPLICATION com.tencent.ig",
+            "SCREENSIZE 2400 1080",
+            "ENABLED",
+            "KEY_R 1800.0 900.0 0.0",
+            "MOUSE_AIM 1200.0 540.0 1 200.0 200.0 2100.0 850.0 1.0 1.0 0"
+        )
+        val data = mutableMapOf<String, Any?>("PUBG" to initial)
+        val (context, prefs) = createFakeContextAndPrefs(data)
+        val profiles = KeymapProfiles(context, prefs)
+
+        assertTrue(profiles.updateMouseAimSensitivity("PUBG", 2.4f, 1.75f))
+
+        val parsed = profiles.getProfile("PUBG", false)
+        assertFalse(parsed.disabled)
+        assertEquals("com.tencent.ig", parsed.packageName)
+        assertEquals(1, parsed.keys.size)
+        assertEquals("KEY_R", parsed.keys[0].code)
+        assertNotNull(parsed.mouseAimConfig)
+        assertEquals(2.4f, parsed.mouseAimConfig!!.xSensitivity, 0.001f)
+        assertEquals(1.75f, parsed.mouseAimConfig!!.ySensitivity, 0.001f)
+    }
 }

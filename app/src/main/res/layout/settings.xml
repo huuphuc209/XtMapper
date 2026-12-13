@@ -60,6 +60,27 @@
             android:value="15" />
 
         <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/floating_hud_switch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:checked="true"
+            android:text="@string/floating_quick_menu" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/virtual_crosshair_switch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:checked="false"
+            android:text="@string/virtual_crosshair" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/rapid_fire_switch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:checked="false"
+            android:text="@string/rapid_fire_mode" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
             android:id="@+id/show_controls"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

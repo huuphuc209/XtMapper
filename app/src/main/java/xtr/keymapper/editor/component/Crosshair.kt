@@ -7,7 +7,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import xtr.keymapper.R
@@ -68,16 +67,14 @@ class Crosshair(callback: EditorUiComponentCallback, context: Context, x: Float,
     }
 
    private fun onExpandButtonClicked(view: View) {
-    val options = arrayOf<CharSequence>("Limit to specified area", "Allow moving pointer out of screen")
-
-    Toast.makeText(context, "DEBUG: Dialog opening...", Toast.LENGTH_SHORT).show()
+    val options = arrayOf<CharSequence>(
+        context.getString(R.string.limit_to_specified_area),
+        context.getString(R.string.allow_moving_pointer_out_of_screen)
+    )
 
     MaterialAlertDialogBuilder(context)
-        .setTitle("Adjust bounds")
+        .setTitle(R.string.adjust_bounds)
         .setItems(options) { _, which ->
-
-            Toast.makeText(context, "DEBUG: Item clicked = $which", Toast.LENGTH_SHORT).show()
-
             mouseAimConfig.apply {
                 width = 0f
                 height = 0f
@@ -86,7 +83,6 @@ class Crosshair(callback: EditorUiComponentCallback, context: Context, x: Float,
                     // Delay for 100ms to skip layout changes
                     android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ ResizableArea() }, 100)
                 } else {
-                    Toast.makeText(context, "DEBUG: Allow pointer out → limitedBounds = false", Toast.LENGTH_SHORT).show()
                     limitedBounds = false
                 }
             }
@@ -94,7 +90,6 @@ class Crosshair(callback: EditorUiComponentCallback, context: Context, x: Float,
         .create()
         .apply {
             setupOverlayWindowType()
-            Toast.makeText(context, "DEBUG: Dialog created, showing...", Toast.LENGTH_SHORT).show()
             show()
         }
 }
@@ -143,34 +138,16 @@ class Crosshair(callback: EditorUiComponentCallback, context: Context, x: Float,
     }
 
     private fun AlertDialog.setupOverlayWindowType() {
-    val canDraw = android.provider.Settings.canDrawOverlays(context)
-    Toast.makeText(
-        context,
-        "DEBUG: canDrawOverlays = $canDraw",
-        Toast.LENGTH_LONG
-    ).show()
-
-    if (canDraw) {
-        @Suppress("DEPRECATION")
-        window?.setType(
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            else
-                WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
-        )
-        Toast.makeText(
-            context,
-            "DEBUG: window type SET",
-            Toast.LENGTH_SHORT
-        ).show()
-    } else {
-        Toast.makeText(
-            context,
-            "DEBUG: window type NOT SET — canDrawOverlays = false",
-            Toast.LENGTH_LONG
-        ).show()
+        if (android.provider.Settings.canDrawOverlays(context)) {
+            @Suppress("DEPRECATION")
+            window?.setType(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                else
+                    WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
+            )
+        }
     }
-}
 
     fun animateLeftClick(x: Float, y: Float) {
         leftClick.animateToPosition(x, y, 500L)

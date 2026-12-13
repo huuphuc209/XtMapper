@@ -177,6 +177,9 @@ class SettingsOverlay(
             settingsBinding.touchJitterSpreadText.text = context.getString(R.string.touch_jitter_spread_px, value.toInt())
         }
 
+        settingsBinding.floatingHudSwitch.isChecked = keymapConfig.floatingHudEnabled
+        settingsBinding.virtualCrosshairSwitch.isChecked = keymapConfig.virtualCrosshairEnabled
+        settingsBinding.rapidFireSwitch.isChecked = keymapConfig.rapidFireEnabled
         settingsBinding.showControls.isChecked = keymapConfig.showControls
         settingsBinding.showControlsOpacity.value = keymapConfig.showControlsOpacity
 
@@ -204,6 +207,9 @@ class SettingsOverlay(
             } else {
                 context.getString(R.string.touch_jitter_spread)
             }
+            keymapConfig.floatingHudEnabled = settingsBinding.floatingHudSwitch.isChecked
+            keymapConfig.virtualCrosshairEnabled = settingsBinding.virtualCrosshairSwitch.isChecked
+            keymapConfig.rapidFireEnabled = settingsBinding.rapidFireSwitch.isChecked
             keymapConfig.showControls = settingsBinding.showControls.isChecked
             keymapConfig.showControlsOpacity = settingsBinding.showControlsOpacity.value
             keymapConfig.applySharedPrefs(saveShortcutKeys = profileShortcuts == null)

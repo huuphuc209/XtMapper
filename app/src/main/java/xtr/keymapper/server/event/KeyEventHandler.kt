@@ -139,22 +139,13 @@ class KeyEventHandler(private val mInput: IInputInterface) {
         }
 
         val macroIdMap = mInput.keymapProfile.macroIdMap
-        val native = keymapConfig.usePhysicalWaylandShortcuts
-        if (!native || event.action == InputService.DOWN)
+        if (event.action == InputService.DOWN) {
             macroIdMap.forEach { (macroId, macro) ->
-                if (event.code != "KEY_" + macro.triggerKey) return@forEach
-                if (native) {
+                if (event.code == "KEY_" + macro.triggerKey) {
                     startCancellableMacro(macroId, macro)
-                } else {
-                    Thread {
-                        try {
-                            macro.runMacro(mInput, pidProvider.getPid(macroId))
-                        } finally {
-                            pidProvider.releasePidFor(macroId)
-                        }
-                    }.start()
                 }
             }
+        }
     }
 
     private fun startCancellableMacro(id: String, macro: Macro) {

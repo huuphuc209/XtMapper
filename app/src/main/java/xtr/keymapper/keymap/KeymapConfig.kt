@@ -103,6 +103,21 @@ class KeymapConfig : Parcelable {
     var blockKeyboardInput = false
 
     @JvmField
+    var floatingHudEnabled = true
+
+    @JvmField
+    var virtualCrosshairEnabled = false
+
+    @JvmField
+    var virtualCrosshairStyle = 0
+
+    @JvmField
+    var rapidFireEnabled = false
+
+    @JvmField
+    var rapidFireCps = 12
+
+    @JvmField
     var inputMode = MODE_ROOT
 
     val isShizukuMode: Boolean
@@ -165,6 +180,11 @@ class KeymapConfig : Parcelable {
         blockKeyboardInput = parcel.dataAvail() > 0 && parcel.readByte().toInt() != 0
         blockKeyboardShortcutKey = if (parcel.dataAvail() > 0) parcel.readString() ?: "KEY_B" else "KEY_B"
         blockKeyboardShortcutKeyModifier = if (parcel.dataAvail() > 0) parcel.readString() else KEY_CTRL
+        floatingHudEnabled = if (parcel.dataAvail() > 0) parcel.readByte().toInt() != 0 else true
+        virtualCrosshairEnabled = parcel.dataAvail() > 0 && parcel.readByte().toInt() != 0
+        virtualCrosshairStyle = if (parcel.dataAvail() > 0) parcel.readInt() else 0
+        rapidFireEnabled = parcel.dataAvail() > 0 && parcel.readByte().toInt() != 0
+        rapidFireCps = if (parcel.dataAvail() > 0) parcel.readInt().coerceIn(4, 25) else 12
     }
 
     override fun writeToParcel(dest: Parcel, flags: Int) {
@@ -208,6 +228,11 @@ class KeymapConfig : Parcelable {
         dest.writeByte((if (blockKeyboardInput) 1 else 0).toByte())
         dest.writeString(blockKeyboardShortcutKey)
         dest.writeString(blockKeyboardShortcutKeyModifier)
+        dest.writeByte((if (floatingHudEnabled) 1 else 0).toByte())
+        dest.writeByte((if (virtualCrosshairEnabled) 1 else 0).toByte())
+        dest.writeInt(virtualCrosshairStyle)
+        dest.writeByte((if (rapidFireEnabled) 1 else 0).toByte())
+        dest.writeInt(rapidFireCps)
     }
 
     override fun describeContents(): Int {
@@ -257,6 +282,11 @@ class KeymapConfig : Parcelable {
         touchJitterSpread = sharedPref.getFloat("touch_jitter_spread", 15f)
         shiftTransitionMs = sharedPref.getInt("shift_transition_ms", 100)
         blockKeyboardInput = sharedPref.getBoolean("block_keyboard_input", false)
+        floatingHudEnabled = sharedPref.getBoolean("floating_hud_enabled", true)
+        virtualCrosshairEnabled = sharedPref.getBoolean("virtual_crosshair_enabled", false)
+        virtualCrosshairStyle = sharedPref.getInt("virtual_crosshair_style", 0)
+        rapidFireEnabled = sharedPref.getBoolean("rapid_fire_enabled", false)
+        rapidFireCps = sharedPref.getInt("rapid_fire_cps", 12).coerceIn(4, 25)
         inputMode = resolveInputMode(
             sharedPref.getInt("input_mode", -1),
             sharedPref.getBoolean("use_shizuku", false),
@@ -288,6 +318,11 @@ class KeymapConfig : Parcelable {
             .putFloat("floating_keys_size", floatingKeysSize)
             .putBoolean("touch_jitter", touchJitter)
             .putFloat("touch_jitter_spread", touchJitterSpread)
+            .putBoolean("floating_hud_enabled", floatingHudEnabled)
+            .putBoolean("virtual_crosshair_enabled", virtualCrosshairEnabled)
+            .putInt("virtual_crosshair_style", virtualCrosshairStyle)
+            .putBoolean("rapid_fire_enabled", rapidFireEnabled)
+            .putInt("rapid_fire_cps", rapidFireCps.coerceIn(4, 25))
         if (saveShortcutKeys) {
             editor
                 .putBoolean("key_grave_mouse_aim", keyGraveMouseAim)

@@ -165,4 +165,18 @@
     <string name="keymapper_service_running">Keymapper service running</string>
     <string name="notification_launch_editor">Touch to launch editor (%1$s)</string>
     <string name="stop_service">Stop service</string>
+    <string name="adjust_bounds">Adjust bounds</string>
+    <string name="limit_to_specified_area">Limit to specified area</string>
+    <string name="allow_moving_pointer_out_of_screen">Allow moving pointer out of screen</string>
+    <string name="floating_quick_menu">Floating quick FPS menu</string>
+    <string name="virtual_crosshair">Virtual FPS crosshair</string>
+    <string name="rapid_fire_mode">Rapid-fire left click</string>
+    <string name="hud_status_active">Active</string>
+    <string name="hud_status_paused">Paused</string>
+    <string name="hud_pause">Pause</string>
+    <string name="hud_resume">Resume</string>
+    <string name="hud_editor">Editor</string>
+    <string name="hud_stop">Stop</string>
+    <string name="hud_crosshair_style">Style</string>
+    <string name="hud_no_aim_in_profile">Add a CrossHair in Editor to tune X/Y aim sensitivity</string>
 </resources>

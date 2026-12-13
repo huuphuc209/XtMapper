@@ -47,4 +47,14 @@ class KeymapConfigTest {
         assertEquals("KEY_B", config.blockKeyboardShortcutKey)
         // Default modifier when loaded via SharedPreferences is KEY_CTRL
     }
+
+    @Test
+    fun testFpsHudAndRapidFireDefaults() {
+        val config = KeymapConfig(null)
+        assertTrue(config.floatingHudEnabled)
+        assertFalse(config.virtualCrosshairEnabled)
+        assertEquals(0, config.virtualCrosshairStyle)
+        assertFalse(config.rapidFireEnabled)
+        assertEquals(12, config.rapidFireCps)
+    }
 }

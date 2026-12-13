@@ -174,6 +174,28 @@ class KeymapProfiles @JvmOverloads constructor(
         sharedPref.edit().putStringSet(profileName, lines).apply()
     }
 
+    fun updateMouseAimSensitivity(profileName: String?, xSensitivity: Float, ySensitivity: Float): Boolean {
+        if (profileName.isNullOrEmpty() || profileName == KEY_LAST_SELECTED_PROFILE) return false
+        val storedLines = sharedPref.getStringSet(profileName, null) ?: return false
+        var updated = false
+        val nextLines = storedLines.mapTo(HashSet()) { line ->
+            val tokens = line.split("\\s+".toRegex()).dropLastWhile { it.isEmpty() }.toTypedArray()
+            if (tokens.isNotEmpty() && tokens[0] == MouseAimConfig.TAG) {
+                val cfg = MouseAimConfig(tokens).apply {
+                    this.xSensitivity = xSensitivity.coerceIn(0.1f, 5f)
+                    this.ySensitivity = ySensitivity.coerceIn(0.1f, 5f)
+                }
+                updated = true
+                cfg.data
+            } else {
+                line
+            }
+        }
+        if (!updated) return false
+        sharedPref.edit().putStringSet(profileName, nextLines).apply()
+        return true
+    }
+
     fun saveProfile(
         profileName: String?,
         lines: ArrayList<String?>,

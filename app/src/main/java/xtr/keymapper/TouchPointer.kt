@@ -40,6 +40,7 @@ import xtr.keymapper.editor.ShowKeymapService
 import xtr.keymapper.keymap.KeymapConfig
 import xtr.keymapper.keymap.KeymapProfile
 import xtr.keymapper.keymap.KeymapProfiles
+import xtr.keymapper.overlay.FloatingHudOverlay
 import xtr.keymapper.profiles.ProfileSelector
 import xtr.keymapper.server.RemoteServiceHelper
 import xtr.keymapper.service.KeymapperTileService
@@ -63,6 +64,8 @@ class TouchPointer : Service() {
     private var lastDisplayRotation = -1
     private var connectionGeneration = 0
     private var disabledProfileDialog: AlertDialog? = null
+    private var floatingHud: FloatingHudOverlay? = null
+    private var isMappingPaused = false
 
 
     interface MainActivityCallback {
@@ -364,6 +367,14 @@ class TouchPointer : Service() {
                 lastDisplayWidth = size.x
                 lastDisplayHeight = size.y
                 lastDisplayRotation = display?.rotation ?: 0
+                if (!profile.disabled) {
+                    isMappingPaused = false
+                    mHandler.post {
+                        if (generation == connectionGeneration && isRunning && activeInstance === this) {
+                            syncFloatingHud()
+                        }
+                    }
+                }
                 onConnected?.invoke()
             } catch (e: Exception) {
                 if (activityCallback != null) {
@@ -413,8 +424,17 @@ class TouchPointer : Service() {
         connectionGeneration++
         isRunning = false
         activeInstance = null
+        isMappingPaused = false
 
-        mHandler.post { removeCursorView() }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            removeCursorView()
+            destroyFloatingHud()
+        } else {
+            mHandler.post {
+                removeCursorView()
+                destroyFloatingHud()
+            }
+        }
 
         lastDisplayWidth = 0
         lastDisplayHeight = 0
@@ -448,10 +468,59 @@ class TouchPointer : Service() {
     override fun onDestroy() {
         disabledProfileDialog?.dismiss()
         disabledProfileDialog = null
+        destroyFloatingHud()
         removeCursorView()
         stopKeymapper()
         activityCallback = null
         super.onDestroy()
+    }
+
+    private fun syncFloatingHud() {
+        val wm = mWindowManager ?: displayContext.getSystemService(WindowManager::class.java) ?: return
+        val hud = floatingHud ?: FloatingHudOverlay(displayContext, wm, floatingHudCallbacks).also {
+            floatingHud = it
+        }
+        hud.syncWithConfig()
+    }
+
+    private fun destroyFloatingHud() {
+        floatingHud?.destroy()
+        floatingHud = null
+    }
+
+    private val floatingHudCallbacks = object : FloatingHudOverlay.Callbacks {
+        override fun getSelectedProfileName(): String? = selectedProfile
+
+        override fun getRemoteService(): IRemoteService? = mService
+
+        override fun isPaused(): Boolean = isMappingPaused
+
+        override fun togglePaused(): Boolean {
+            val service = mService ?: return isMappingPaused
+            try {
+                if (isMappingPaused) {
+                    service.resumeMouse()
+                    isMappingPaused = false
+                } else {
+                    service.pauseMouse()
+                    isMappingPaused = true
+                }
+            } catch (e: RemoteException) {
+                Log.w("TouchPointer", "Failed to toggle pause state", e)
+            }
+            return isMappingPaused
+        }
+
+        override fun openEditor() {
+            val intent = Intent(this@TouchPointer, EditorService::class.java).apply {
+                putExtra(EditorActivity.PROFILE_NAME, selectedProfile)
+            }
+            startService(intent)
+        }
+
+        override fun stopMapping() {
+            stopKeymapper()
+        }
     }
 
     val mCallback: IRemoteServiceCallback = object : IRemoteServiceCallback.Stub() {

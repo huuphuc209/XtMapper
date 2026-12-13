@@ -105,6 +105,47 @@ static void finish_mouse_reader(serviceContext *pctx, int mouse_fd, bool attache
     pthread_mutex_unlock(&pctx->lock);
 }
 
+static void dispatch_mouse_event(
+    JNIEnv *env,
+    serviceContext *pctx,
+    jmethodID mouseEvent,
+    XtDiagEventGroup *callback_failures,
+    int code,
+    int value
+) {
+    (*env)->CallVoidMethod(env, pctx->inputServiceObj, mouseEvent, code, value);
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionClear(env);
+        XtDiag_SubmitEvent(env, XT_DIAG_ERROR, XT_DIAG_SOURCE_MOUSE,
+                           callback_failures,
+                           "InputService.sendMouseEvent failed; suppressed=");
+    }
+}
+
+static void flush_pending_rel(
+    JNIEnv *env,
+    serviceContext *pctx,
+    jmethodID mouseEvent,
+    XtDiagEventGroup *callback_failures,
+    int mouse_lock,
+    int *pending_x,
+    int *pending_y
+) {
+    if (!mouse_lock) {
+        *pending_x = 0;
+        *pending_y = 0;
+        return;
+    }
+    if (*pending_x != 0) {
+        dispatch_mouse_event(env, pctx, mouseEvent, callback_failures, REL_X, *pending_x);
+        *pending_x = 0;
+    }
+    if (*pending_y != 0) {
+        dispatch_mouse_event(env, pctx, mouseEvent, callback_failures, REL_Y, *pending_y);
+        *pending_y = 0;
+    }
+}
+
 /* Bounded polling lets stopMouse() terminate an idle or disconnected reader. */
 void* send_mouse_events(void* context) {
     serviceContext *pctx = (serviceContext *) context;
@@ -161,7 +202,9 @@ void* send_mouse_events(void* context) {
         LOGI("EVIOCGRAB(fd=%d, 1) succeeded", mouse_fd);
     }
 
-    struct input_event ie;
+    struct input_event events[32];
+    int pending_rel_x = 0;
+    int pending_rel_y = 0;
     for (;;) {
         pthread_mutex_lock(&pctx->lock);
         int stop_requested = pctx->done;
@@ -173,6 +216,10 @@ void* send_mouse_events(void* context) {
 
         if (requested_lock != mouse_lock) {
             mouse_lock = requested_lock;
+            if (!mouse_lock) {
+                pending_rel_x = 0;
+                pending_rel_y = 0;
+            }
             if (ioctl(mouse_fd, EVIOCGRAB, mouse_lock) == -1) {
                 int saved_errno = errno;
                 LOGE("EVIOCGRAB(fd=%d, %d) failed: errno=%d (%s)", mouse_fd,
@@ -212,7 +259,7 @@ void* send_mouse_events(void* context) {
             continue;
         }
 
-        ssize_t bytes = read(mouse_fd, &ie, sizeof(struct input_event));
+        ssize_t bytes = read(mouse_fd, events, sizeof(events));
         if (bytes < 0) {
             if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) {
                 continue;
@@ -223,48 +270,69 @@ void* send_mouse_events(void* context) {
                           "mouse read failed errno=", saved_errno);
             break;
         }
-        if (bytes != sizeof(struct input_event)) {
-            if (bytes == 0) {
-                LOGI("read(fd=%d) reached EOF", mouse_fd);
-                XtDiag_Submit(env, XT_DIAG_WARN, XT_DIAG_SOURCE_MOUSE,
-                              "mouse input device reached EOF", -1);
-            } else {
-                LOGE("read(fd=%d) returned partial event: %zd of %zu bytes", mouse_fd,
-                     bytes, sizeof(struct input_event));
-            }
+        if (bytes == 0) {
+            LOGI("read(fd=%d) reached EOF", mouse_fd);
+            XtDiag_Submit(env, XT_DIAG_WARN, XT_DIAG_SOURCE_MOUSE,
+                          "mouse input device reached EOF", -1);
+            break;
+        }
+        if ((bytes % (ssize_t) sizeof(struct input_event)) != 0) {
+            LOGE("read(fd=%d) returned partial event: %zd bytes", mouse_fd, bytes);
             break;
         }
 
-        LOGD("event: type=%s(%u) code=%u value=%d", event_type_name(ie.type), ie.type,
-             ie.code, ie.value);
+        size_t count = (size_t) bytes / sizeof(struct input_event);
+        for (size_t i = 0; i < count; i++) {
+            const struct input_event *ie = &events[i];
+            LOGV("event: type=%s(%u) code=%u value=%d", event_type_name(ie->type), ie->type,
+                 ie->code, ie->value);
 
-        switch (ie.code) {
-            case REL_X :
-            case REL_Y :
-            case REL_WHEEL :
-            case BTN_MOUSE :
-            case BTN_RIGHT :
-            case BTN_MIDDLE :
-            case BTN_EXTRA :
-            case BTN_SIDE :
-                if (mouse_lock) {
-                    (*env)->CallVoidMethod(env, pctx->inputServiceObj, mouseEvent, ie.code, ie.value);
-                    if ((*env)->ExceptionCheck(env)) {
-                        (*env)->ExceptionClear(env);
-                        XtDiag_SubmitEvent(env, XT_DIAG_ERROR, XT_DIAG_SOURCE_MOUSE,
-                                           &callback_failures,
-                                           "InputService.sendMouseEvent failed; suppressed=");
-                    }
-                } else {
-                    LOGD("not dispatching recognized mouse event while unlocked: code=%u value=%d",
-                         ie.code, ie.value);
+            if (ie->type == EV_REL) {
+                if (ie->code == REL_X) {
+                    if (mouse_lock) pending_rel_x += ie->value;
+                    continue;
                 }
-                break;
-            default:
-                LOGV("ignoring event outside mouse code filter: type=%s(%u) code=%u value=%d",
-                     event_type_name(ie.type), ie.type, ie.code, ie.value);
-                break;
+                if (ie->code == REL_Y) {
+                    if (mouse_lock) pending_rel_y += ie->value;
+                    continue;
+                }
+                if (ie->code == REL_WHEEL) {
+                    flush_pending_rel(env, pctx, mouseEvent, &callback_failures,
+                                      mouse_lock, &pending_rel_x, &pending_rel_y);
+                    if (mouse_lock) {
+                        dispatch_mouse_event(env, pctx, mouseEvent, &callback_failures,
+                                             ie->code, ie->value);
+                    }
+                    continue;
+                }
+            } else if (ie->type == EV_KEY) {
+                switch (ie->code) {
+                    case BTN_MOUSE:
+                    case BTN_RIGHT:
+                    case BTN_MIDDLE:
+                    case BTN_EXTRA:
+                    case BTN_SIDE:
+                        flush_pending_rel(env, pctx, mouseEvent, &callback_failures,
+                                          mouse_lock, &pending_rel_x, &pending_rel_y);
+                        if (mouse_lock) {
+                            dispatch_mouse_event(env, pctx, mouseEvent, &callback_failures,
+                                                 ie->code, ie->value);
+                        } else {
+                            LOGD("not dispatching recognized mouse event while unlocked: code=%u value=%d",
+                                 ie->code, ie->value);
+                        }
+                        continue;
+                }
+            } else if (ie->type == EV_SYN && ie->code == SYN_REPORT) {
+                flush_pending_rel(env, pctx, mouseEvent, &callback_failures,
+                                  mouse_lock, &pending_rel_x, &pending_rel_y);
+                continue;
+            }
+            LOGV("ignoring event outside mouse code filter: type=%s(%u) code=%u value=%d",
+                 event_type_name(ie->type), ie->type, ie->code, ie->value);
         }
+        flush_pending_rel(env, pctx, mouseEvent, &callback_failures,
+                          mouse_lock, &pending_rel_x, &pending_rel_y);
     }
 
     uint64_t residual = XtDiagEvent_TakeResidual(&callback_failures);

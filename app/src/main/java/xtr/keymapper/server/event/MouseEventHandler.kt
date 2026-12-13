@@ -59,6 +59,8 @@ class MouseEventHandler(private val mInput: IInputInterface) {
     private var rightClick: Key? = null
     internal var x1 = 100
     internal var y1 = 100
+    private var subPixelX = 0f
+    private var subPixelY = 0f
     internal var width = 0
     internal var height = 0
 
@@ -133,6 +135,8 @@ class MouseEventHandler(private val mInput: IInputInterface) {
         val keymapConfig = mInput.keymapConfig
         sensitivity = keymapConfig.mouseSensitivity!!
         scroll_speed_multiplier = keymapConfig.scrollSpeed!!
+        subPixelX = 0f
+        subPixelY = 0f
     }
 
     // Consolidated coordinate update – single injection per movement
@@ -216,8 +220,16 @@ class MouseEventHandler(private val mInput: IInputInterface) {
         var dy = 0
 
         when (code) {
-            REL_X -> dx = (value * sensitivity).toInt()
-            REL_Y -> dy = (value * sensitivity).toInt()
+            REL_X -> {
+                val totalX = subPixelX + value * sensitivity
+                dx = totalX.toInt()
+                subPixelX = totalX - dx
+            }
+            REL_Y -> {
+                val totalY = subPixelY + value * sensitivity
+                dy = totalY.toInt()
+                subPixelY = totalY - dy
+            }
             BTN_MOUSE -> {
                 pointer_down = value == 1
                 if (mInput.keyEventHandler.ctrlKeyPressed && keymapConfig.ctrlDragMouseGesture) {
@@ -291,15 +303,25 @@ class MouseEventHandler(private val mInput: IInputInterface) {
         mouseAimActive = false
         mouseWalkActive = false
         pointer_down = false
+        subPixelX = 0f
+        subPixelY = 0f
         pinchZoom = null
     }
 
     fun stop() {
+        if (mouseAimActive) {
+            mouseAimOrCameraHandler?.stop()
+        } else {
+            mouseAimHandler?.stopQuietly()
+            mouseCameraHandler?.stopQuietly()
+        }
         scrollZoomHandler = null
         pinchZoom = null
         mouseAimHandler = null
         mouseCameraHandler = null
         mouseWalkHandler = null
+        subPixelX = 0f
+        subPixelY = 0f
     }
 
     companion object {
