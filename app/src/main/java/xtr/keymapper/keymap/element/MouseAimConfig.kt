@@ -115,8 +115,8 @@ class MouseAimConfig : KeymapProfileElement {
     }
 
     fun setLeftClickXY(leftClick: MovableFloatingActionKey) {
-        this.xleftClick = leftClick.getX()
-        this.yleftClick = leftClick.getY()
+        this.xleftClick = leftClick.getCenterX()
+        this.yleftClick = leftClick.getCenterY()
     }
 
     override fun describeContents(): Int {

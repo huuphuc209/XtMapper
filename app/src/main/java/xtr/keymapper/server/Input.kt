@@ -18,6 +18,7 @@ import java.lang.reflect.Method
 
 class Input(private val displayId: Int) {
 
+    private val touchLock = Any()
     private val pointersState = PointersState()
     private val pointerProperties = arrayOfNulls<MotionEvent.PointerProperties>(PointersState.MAX_POINTERS)
     private val pointerCoords = arrayOfNulls<MotionEvent.PointerCoords>(PointersState.MAX_POINTERS)
@@ -41,13 +42,13 @@ class Input(private val displayId: Int) {
     }
 
     fun noPointersDown(): Boolean {
-        if (pointerCount > 0) {
-            pointerCount = pointersState.update(pointerProperties, pointerCoords)
-            for (i in 0 until pointerCount) {
-                if (!pointersState[i].isUp) return false
+        synchronized(touchLock) {
+            if (pointerCount > 0) {
+                pointerCount = pointersState.update(pointerProperties, pointerCoords)
+                return pointerCount == 0
             }
+            return true
         }
-        return true
     }
 
     init {
@@ -55,69 +56,81 @@ class Input(private val displayId: Int) {
     }
 
     internal fun cancelTouches() {
-        val count = pointersState.update(pointerProperties, pointerCoords)
-        if (count == 0) return
-        val source = if (pointerProperties[0]?.toolType == MotionEvent.TOOL_TYPE_MOUSE) {
-            InputDevice.SOURCE_MOUSE
-        } else {
-            InputDevice.SOURCE_TOUCHSCREEN
-        }
-        val event = MotionEvent.obtain(
-            lastTouchDown, SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, count,
-            pointerProperties, pointerCoords, 0, 0, 1f, 1f, 0, 0, source, 0,
-        )
-        pointersState.clear()
-        pointerCount = 0
-        try {
-            injectInputEvent(event)
-        } finally {
-            event.recycle()
+        synchronized(touchLock) {
+            val count = pointersState.update(pointerProperties, pointerCoords)
+            if (count == 0) return
+            val source = if (pointerProperties[0]?.toolType == MotionEvent.TOOL_TYPE_MOUSE) {
+                InputDevice.SOURCE_MOUSE
+            } else {
+                InputDevice.SOURCE_TOUCHSCREEN
+            }
+            val event = MotionEvent.obtain(
+                lastTouchDown, SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, count,
+                pointerProperties, pointerCoords, 0, 0, 1f, 1f, 0, 0, source, 0,
+            )
+            pointersState.clear()
+            pointerCount = 0
+            try {
+                injectInputEvent(event)
+            } finally {
+                event.recycle()
+            }
         }
     }
 
     fun injectTouch(actionIn: Int, pointerId: Int, pressure: Float, x: Float, y: Float) {
-        var action = actionIn
-        val now = SystemClock.uptimeMillis()
-        val point = Point(x, y)
+        synchronized(touchLock) {
+            var action = actionIn
+            val now = SystemClock.uptimeMillis()
+            val point = Point(x, y)
 
-        val pointerIndex = pointersState.getPointerIndex(pointerId.toLong())
-        if (pointerIndex == -1) {
-            XtLogger.error(RemoteService.TAG, "Too many pointers for touch event")
-            return
-        }
-        val pointer = pointersState[pointerIndex]
-        pointer.point = point
-        pointer.pressure = pressure
-        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_HOVER_MOVE)
-            pointer.isUp = true
-        else if (action == MotionEvent.ACTION_DOWN) pointer.isUp = false
-
-        val source = InputDevice.SOURCE_TOUCHSCREEN
-
-        pointerCount = pointersState.update(pointerProperties, pointerCoords)
-
-        if (pointerCount == 1) {
-            if (action == MotionEvent.ACTION_DOWN) {
-                lastTouchDown = now
+            val pointerIndex = pointersState.getPointerIndex(pointerId.toLong())
+            if (pointerIndex == -1) {
+                XtLogger.error(RemoteService.TAG, "Too many pointers for touch event")
+                return
             }
-        } else {
-            // secondary pointers must use ACTION_POINTER_* ORed with the pointerIndex
-            if (action == MotionEvent.ACTION_UP) {
-                action = MotionEvent.ACTION_POINTER_UP or
-                        (pointerIndex shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
-            } else if (action == MotionEvent.ACTION_DOWN) {
-                action = MotionEvent.ACTION_POINTER_DOWN or
-                        (pointerIndex shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+            val pointer = pointersState[pointerIndex]
+            pointer.point = point
+            pointer.pressure = pressure
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_HOVER_MOVE)
+                pointer.isUp = true
+            else if (action == MotionEvent.ACTION_DOWN) pointer.isUp = false
+
+            val source = InputDevice.SOURCE_TOUCHSCREEN
+
+            pointerCount = pointersState.update(pointerProperties, pointerCoords)
+            for (i in 0 until pointerCount) {
+                pointerProperties[i]!!.toolType = MotionEvent.TOOL_TYPE_FINGER
+            }
+
+            if (pointerCount == 1) {
+                if (action == MotionEvent.ACTION_DOWN) {
+                    lastTouchDown = now
+                }
+            } else {
+                // secondary pointers must use ACTION_POINTER_* ORed with the pointerIndex
+                if (action == MotionEvent.ACTION_UP) {
+                    action = MotionEvent.ACTION_POINTER_UP or
+                            (pointerIndex shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+                } else if (action == MotionEvent.ACTION_DOWN) {
+                    action = MotionEvent.ACTION_POINTER_DOWN or
+                            (pointerIndex shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+                }
+            }
+            val motionEvent = MotionEvent.obtain(lastTouchDown, now, action, pointerCount,
+                pointerProperties, pointerCoords,
+                0, 0, 1f, 1f,
+                0, 0, source, 0)
+            try {
+                injectInputEvent(motionEvent)
+            } finally {
+                motionEvent.recycle()
             }
         }
-        val motionEvent = MotionEvent.obtain(lastTouchDown, now, action, pointerCount,
-            pointerProperties, pointerCoords,
-            0, 0, 1f, 1f,
-            0, 0, source, 0)
-        injectInputEvent(motionEvent)
     }
 
     internal fun injectMouseClick(pointerId: Long, x: Float, y: Float, pressed: Boolean, actionButton: Int) {
+        synchronized(touchLock) {
         val now = SystemClock.uptimeMillis()
 
         val pressure = 1.0f
@@ -214,6 +227,7 @@ class Input(private val displayId: Int) {
         val event = MotionEvent.obtain(lastTouchDown, now, action, pointerCount, pointerProperties, pointerCoords, 0, buttons, 1f, 1f,
             0, 0, source, 0)
         injectInputEvent(event)
+        }
     }
 
     @Synchronized
@@ -229,22 +243,29 @@ class Input(private val displayId: Int) {
     }
 
     private fun injectScroll(event: ScrollEvent, value: Float) {
-        val now = SystemClock.uptimeMillis()
+        synchronized(touchLock) {
+            val now = SystemClock.uptimeMillis()
 
-        val props = pointerProperties[0]!!
-        props.id = 0
+            val props = pointerProperties[0]!!
+            props.id = 0
+            props.toolType = MotionEvent.TOOL_TYPE_MOUSE
 
-        val coords = pointerCoords[0]!!
-        coords.x = event.x
-        coords.y = event.y
-        coords.setAxisValue(MotionEvent.AXIS_VSCROLL, value)
+            val coords = pointerCoords[0]!!
+            coords.x = event.x
+            coords.y = event.y
+            coords.setAxisValue(MotionEvent.AXIS_VSCROLL, value)
 
-        val motionEvent = MotionEvent
-            .obtain(lastTouchDown, now, MotionEvent.ACTION_SCROLL, 1,
-                pointerProperties, pointerCoords,
-                0, 0, 1f, 1f, 0, 0,
-                InputDevice.SOURCE_MOUSE, 0)
-        injectInputEvent(motionEvent)
+            val motionEvent = MotionEvent
+                .obtain(lastTouchDown, now, MotionEvent.ACTION_SCROLL, 1,
+                    pointerProperties, pointerCoords,
+                    0, 0, 1f, 1f, 0, 0,
+                    InputDevice.SOURCE_MOUSE, 0)
+            try {
+                injectInputEvent(motionEvent)
+            } finally {
+                motionEvent.recycle()
+            }
+        }
     }
 
     private fun injectInputEvent(motionEvent: MotionEvent) {

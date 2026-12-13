@@ -99,7 +99,7 @@ class InputService @Throws(RemoteException::class) constructor(
         when (action) {
             UP -> input.injectTouch(MotionEvent.ACTION_UP, pointerId, 0.0f, target.x, target.y)
             DOWN -> input.injectTouch(MotionEvent.ACTION_DOWN, pointerId, 1.0f, target.x, target.y)
-            MOVE -> input.injectTouch(MotionEvent.ACTION_MOVE, pointerId, 0.0f, target.x, target.y)
+            MOVE -> input.injectTouch(MotionEvent.ACTION_MOVE, pointerId, 1.0f, target.x, target.y)
         }
     }
 

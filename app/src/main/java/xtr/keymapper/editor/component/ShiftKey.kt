@@ -60,12 +60,12 @@ class ShiftKey private constructor(
         }
         val shiftKey = xtr.keymapper.keymap.element.ShiftKey()
         shiftKey.key1.code = shiftKeyView.button1.getText()
-        shiftKey.key1.x = shiftKeyView.button1.getX()
-        shiftKey.key1.y = shiftKeyView.button1.getY()
+        shiftKey.key1.x = shiftKeyView.button1.getCenterX()
+        shiftKey.key1.y = shiftKeyView.button1.getCenterY()
 
         shiftKey.key2.code = shiftKeyView.button2.getText()
-        shiftKey.key2.x = shiftKeyView.button2.getX()
-        shiftKey.key2.y = shiftKeyView.button2.getY()
+        shiftKey.key2.x = shiftKeyView.button2.getCenterX()
+        shiftKey.key2.y = shiftKeyView.button2.getCenterY()
         shiftKey.durationMs = shiftKeyView.durationMs
 
         return shiftKey.data
@@ -132,18 +132,19 @@ class ShiftKey private constructor(
         ) : this(rootView, callback) {
             durationMs = shiftKey.durationMs
             button1.setText(shiftKey.key1.code ?: "")
-            button1.animateToPosition(shiftKey.key1.x, shiftKey.key1.y, 500L) { onXyChange(0f, 0f) }
+            button1.animateCenterToPosition(shiftKey.key1.x, shiftKey.key1.y, 300L) { onXyChange(0f, 0f) }
 
             button2.setText(shiftKey.key2.code ?: "")
-            button2.animateToPosition(shiftKey.key2.x, shiftKey.key2.y, 500L) { onXyChange(0f, 0f) }
+            button2.animateCenterToPosition(shiftKey.key2.x, shiftKey.key2.y, 300L) { onXyChange(0f, 0f) }
 
-            val keymapConfig = KeymapConfig(rootView.context)
+            val scale = KeymapConfig(rootView.context).floatingKeysSize
+                .takeIf { it > 0f }?.coerceIn(0.5f, 1.5f) ?: 1f
 
-            button1.frameView.scaleX = keymapConfig.floatingKeysSize
-            button1.frameView.scaleY = keymapConfig.floatingKeysSize
+            button1.frameView.scaleX = scale
+            button1.frameView.scaleY = scale
 
-            button2.frameView.scaleX = keymapConfig.floatingKeysSize
-            button2.frameView.scaleY = keymapConfig.floatingKeysSize
+            button2.frameView.scaleX = scale
+            button2.frameView.scaleY = scale
         }
 
         private fun onXyChange(x: Float, y: Float) {

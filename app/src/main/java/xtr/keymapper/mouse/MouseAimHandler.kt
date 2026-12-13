@@ -42,6 +42,7 @@ class MouseAimHandler internal constructor(
     private val aimLock = Any()
     private var currentX = config.xCenter
     private var currentY = config.yCenter
+    private var aimPointerDown = false
     private var resetting = false
     private var resetGeneration = 0L
     private var pendingDx = 0f
@@ -87,22 +88,31 @@ class MouseAimHandler internal constructor(
 
     fun resetPointer() {
         val delayMs = service.keymapConfig.swipeDelayMs.coerceAtLeast(0).toLong()
+        val needUpFirst: Boolean
         val upX: Float
         val upY: Float
         val gen: Long
         synchronized(aimLock) {
             if (resetting) return
+            needUpFirst = aimPointerDown
             upX = currentX
             upY = currentY
             pendingDx = 0f
             pendingDy = 0f
-            if (delayMs == 0L) {
+            if (!needUpFirst || delayMs == 0L) {
                 currentX = config.xCenter
                 currentY = config.yCenter
+                aimPointerDown = true
             } else {
+                aimPointerDown = false
                 resetting = true
             }
             gen = ++resetGeneration
+        }
+
+        if (!needUpFirst) {
+            service.injectEvent(config.xCenter, config.yCenter, InputService.DOWN, pointerIdAim)
+            return
         }
 
         service.injectEvent(upX, upY, InputService.UP, pointerIdAim)
@@ -121,6 +131,7 @@ class MouseAimHandler internal constructor(
             synchronized(aimLock) {
                 if (!resetting || gen != resetGeneration) return@postDelayed
                 resetting = false
+                aimPointerDown = true
                 currentX = config.xCenter
                 currentY = config.yCenter
                 downX = currentX
@@ -289,13 +300,18 @@ class MouseAimHandler internal constructor(
 
     fun stop() {
         stopQuietly()
+        val shouldUp: Boolean
         val x: Float
         val y: Float
         synchronized(aimLock) {
+            shouldUp = aimPointerDown
+            aimPointerDown = false
             x = currentX
             y = currentY
         }
-        service.injectEvent(x, y, InputService.UP, pointerIdAim)
+        if (shouldUp) {
+            service.injectEvent(x, y, InputService.UP, pointerIdAim)
+        }
     }
 
     fun interface OnButtonClickListener {

@@ -8,13 +8,20 @@ import xtr.keymapper.editor.EditorUiComponentCallback
 import xtr.keymapper.floatingkeys.MovableFloatingActionKey
 import xtr.keymapper.keymap.KeymapConfig
 
-class Key(
+class Key private constructor(
     callback: EditorUiComponentCallback,
     context: Context,
-    key: xtr.keymapper.keymap.element.Key
+    key: xtr.keymapper.keymap.element.Key,
+    centerPosition: Boolean
 ) : EditorUiComponent(callback, context, key.x, key.y) {
 
-    private val floatingKey: MovableFloatingActionKey = addKey(key)
+    private val floatingKey: MovableFloatingActionKey = addKey(key, centerPosition)
+
+    constructor(
+        callback: EditorUiComponentCallback,
+        context: Context,
+        key: xtr.keymapper.keymap.element.Key
+    ) : this(callback, context, key, false)
 
     constructor(
         callback: EditorUiComponentCallback,
@@ -26,14 +33,14 @@ class Key(
             it.code = "KEY_X"
             it.x = x
             it.y = y
-        }
+        }, true
     )
 
     override fun toConfigLine(): String {
         return floatingKey.getData()
     }
 
-    private fun addKey(key: xtr.keymapper.keymap.element.Key): MovableFloatingActionKey {
+    private fun addKey(key: xtr.keymapper.keymap.element.Key, centerPosition: Boolean): MovableFloatingActionKey {
         val keymapConfig = KeymapConfig(context)
 
         val floatingKey = MovableFloatingActionKey(context, { floatingActionKey ->
@@ -41,11 +48,16 @@ class Key(
         }, callback.keysContainerView)
 
         floatingKey.setText(key.code!!.substring(4))
-        floatingKey.animateToPosition(key.x, key.y, 1000L)
+        if (centerPosition) {
+            floatingKey.animateCenterToPosition(key.x, key.y, 300L)
+        } else {
+            floatingKey.animateToPosition(key.x, key.y, 300L)
+        }
         floatingKey.setOnClickListener(this::onFloatingKeyClick)
 
-        floatingKey.frameView.scaleX = keymapConfig.floatingKeysSize
-        floatingKey.frameView.scaleY = keymapConfig.floatingKeysSize
+        val scale = keymapConfig.floatingKeysSize.takeIf { it > 0f }?.coerceIn(0.5f, 1.5f) ?: 1f
+        floatingKey.frameView.scaleX = scale
+        floatingKey.frameView.scaleY = scale
 
         return floatingKey
     }

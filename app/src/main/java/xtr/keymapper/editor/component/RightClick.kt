@@ -20,15 +20,18 @@ class RightClick(
             callback.removeComponent(this, floatingActionKey.frameView)
         }, mCallback.keysContainerView
     ).also {
-        it.frameView.setBackgroundResource(R.drawable.ic_baseline_mouse_36)
+        val scale = xtr.keymapper.keymap.KeymapConfig(context).floatingKeysSize
+            .takeIf { s -> s > 0f }?.coerceIn(0.5f, 1.5f) ?: 1f
         it.setText(R.string.right_click)
-        it.animateToPosition(x, y, 500L)
+        it.frameView.scaleX = scale
+        it.frameView.scaleY = scale
+        it.animateCenterToPosition(x, y, 300L)
     }
 
     constructor(mCallback: EditorUiComponentCallback, context: Context, rightClick: Key?) :
         this(mCallback, context, rightClick!!.x, rightClick.y)
 
     override fun toConfigLine(): String {
-        return KeymapProfiles.MOUSE_RIGHT + " " + rightClick.getX() + " " + rightClick.getY()
+        return KeymapProfiles.MOUSE_RIGHT + " " + rightClick.getCenterX() + " " + rightClick.getCenterY()
     }
 }

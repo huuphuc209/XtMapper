@@ -95,10 +95,12 @@ class Crosshair(callback: EditorUiComponentCallback, context: Context, x: Float,
 }
 
     private fun addLeftClick(x: Float, y: Float): MovableFloatingActionKey {
+        val scale = KeymapConfig(context).floatingKeysSize.takeIf { it > 0f }?.coerceIn(0.5f, 1.5f) ?: 1f
         return MovableFloatingActionKey(context, { }, callback.keysContainerView).apply {
-            frameView.setBackgroundResource(R.drawable.ic_baseline_mouse_36)
             setText(R.string.left_click)
-            animateToPosition(x, y, 500L)
+            frameView.scaleX = scale
+            frameView.scaleY = scale
+            animateCenterToPosition(x, y, 300L)
         }
     }
 
@@ -150,7 +152,7 @@ class Crosshair(callback: EditorUiComponentCallback, context: Context, x: Float,
     }
 
     fun animateLeftClick(x: Float, y: Float) {
-        leftClick.animateToPosition(x, y, 500L)
+        leftClick.animateCenterToPosition(x, y, 300L)
     }
 
     inner class ResizableArea : View.OnTouchListener, View.OnClickListener {

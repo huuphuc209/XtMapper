@@ -69,9 +69,21 @@ class MovableFloatingActionKey(context: Context, parent: ViewGroup?) : View.OnTo
         this.isSwipeKey = isSwipeKey
     }
 
+    private fun halfWidth(): Float = when {
+        frameView.width > 0 -> frameView.width / 2f
+        frameView.layoutParams?.width ?: 0 > 0 -> frameView.layoutParams.width / 2f
+        else -> frameView.resources.displayMetrics.density * 20f
+    }
+
+    private fun halfHeight(): Float = when {
+        frameView.height > 0 -> frameView.height / 2f
+        frameView.layoutParams?.height ?: 0 > 0 -> frameView.layoutParams.height / 2f
+        else -> frameView.resources.displayMetrics.density * 20f
+    }
+
     fun getData(): String {
         finishPendingPositionAnimation()
-        return "KEY_" + getText() + " " + frameView.x + " " + frameView.y + " " + frameView.pivotX
+        return "KEY_" + getText() + " " + frameView.x + " " + frameView.y + " " + halfWidth()
     }
 
     fun animateToPosition(x: Float, y: Float, durationMillis: Long, onEnd: (() -> Unit)? = null) {
@@ -84,6 +96,10 @@ class MovableFloatingActionKey(context: Context, parent: ViewGroup?) : View.OnTo
             }
             onEnd?.invoke()
         }.start()
+    }
+
+    fun animateCenterToPosition(cx: Float, cy: Float, durationMillis: Long, onEnd: (() -> Unit)? = null) {
+        animateToPosition(cx - halfWidth(), cy - halfHeight(), durationMillis, onEnd)
     }
 
     fun finishPendingPositionAnimation() {
@@ -171,6 +187,10 @@ class MovableFloatingActionKey(context: Context, parent: ViewGroup?) : View.OnTo
         finishPendingPositionAnimation()
         return frameView.y
     }
+
+    fun getCenterX(): Float = getX() + halfWidth()
+
+    fun getCenterY(): Float = getY() + halfHeight()
 
     fun setOnClickListener(listener: View.OnClickListener?) {
         frameView.setOnClickListener(listener)

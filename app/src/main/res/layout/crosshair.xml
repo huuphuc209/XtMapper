@@ -7,67 +7,68 @@
     tools:ignore="HardcodedText,ContentDescription">
 
     <androidx.constraintlayout.widget.ConstraintLayout
-        android:layout_width="140dp"
-        android:layout_height="100dp"
+        android:layout_width="96dp"
+        android:layout_height="68dp"
         android:translationZ="2dp">
 
         <ImageView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:scaleX="0.8"
-            android:scaleY="0.8"
             android:id="@+id/background"
-            android:src="@drawable/key"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:src="@drawable/bg_floating_key_circle"
             app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintLeft_toLeftOf="parent"/>
-        <ImageView
-            android:layout_width="60dp"
-            android:layout_height="60dp"
-            android:background="@drawable/crosshair"
-            app:layout_constraintCircle="@id/background"
-            android:id="@+id/cross"
-            tools:ignore="MissingConstraints"
-            />
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
 
-        <com.google.android.material.floatingactionbutton.FloatingActionButton
-            android:id="@+id/editButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:theme="@style/Theme.MaterialComponents.DayNight"
-            app:backgroundTint="#FF0000"
-            app:fabSize="mini"
-            app:fabCustomSize="30dp"
-            android:layout_marginBottom="-8dp"
-            android:src="@drawable/ic_baseline_settings_24"
-            app:layout_constraintStart_toEndOf="@id/cross"
-            app:layout_constraintBottom_toBottomOf="parent"/>
+        <ImageView
+            android:id="@+id/cross"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="@drawable/crosshair"
+            app:layout_constraintBottom_toBottomOf="@id/background"
+            app:layout_constraintEnd_toEndOf="@id/background"
+            app:layout_constraintStart_toStartOf="@id/background"
+            app:layout_constraintTop_toTopOf="@id/background" />
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/closeButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="-8dp"
+            android:src="@android:drawable/ic_delete"
             android:theme="@style/Theme.MaterialComponents.DayNight"
-            app:backgroundTint="#FF0000"
-            app:fabCustomSize="30dp"
+            app:backgroundTint="#CCFF1442"
+            app:fabCustomSize="24dp"
             app:fabSize="mini"
-            app:layout_constraintStart_toEndOf="@id/cross"
+            app:layout_constraintStart_toEndOf="@id/background"
             app:layout_constraintTop_toTopOf="parent"
-            android:src="@android:drawable/ic_delete" />
+            app:maxImageSize="14dp" />
+
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/editButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:src="@drawable/ic_baseline_settings_24"
+            android:theme="@style/Theme.MaterialComponents.DayNight"
+            app:backgroundTint="#CC2D2936"
+            app:fabCustomSize="24dp"
+            app:fabSize="mini"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toEndOf="@id/background"
+            app:maxImageSize="14dp" />
+
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/expandButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginRight="-8dp"
-            android:theme="@style/Theme.MaterialComponents.DayNight"
             android:src="@drawable/ic_baseline_zoom_out_map_24"
-            app:backgroundTint="#FF0000"
-            app:fabCustomSize="30dp"
+            android:theme="@style/Theme.MaterialComponents.DayNight"
+            app:backgroundTint="#CC2D2936"
+            app:fabCustomSize="24dp"
             app:fabSize="mini"
+            app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/closeButton"
-            app:layout_constraintBottom_toTopOf="@id/editButton" />
+            app:layout_constraintTop_toTopOf="parent"
+            app:maxImageSize="14dp" />
     </androidx.constraintlayout.widget.ConstraintLayout>
 
 </xtr.keymapper.floatingkeys.MovableFrameLayout>

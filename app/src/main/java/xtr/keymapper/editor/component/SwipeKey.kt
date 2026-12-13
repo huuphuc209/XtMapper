@@ -50,12 +50,12 @@ class SwipeKey private constructor(
     override fun toConfigLine(): String {
         val swipeKey = xtr.keymapper.keymap.element.SwipeKey()
         swipeKey.key1.code = swipeKeyView.button1.getText()
-        swipeKey.key1.x = swipeKeyView.button1.getX()
-        swipeKey.key1.y = swipeKeyView.button1.getY()
+        swipeKey.key1.x = swipeKeyView.button1.getCenterX()
+        swipeKey.key1.y = swipeKeyView.button1.getCenterY()
 
         swipeKey.key2.code = swipeKeyView.button2.getText()
-        swipeKey.key2.x = swipeKeyView.button2.getX()
-        swipeKey.key2.y = swipeKeyView.button2.getY()
+        swipeKey.key2.x = swipeKeyView.button2.getCenterX()
+        swipeKey.key2.y = swipeKeyView.button2.getCenterY()
 
         return swipeKey.data
     }
@@ -110,18 +110,19 @@ class SwipeKey private constructor(
             callback: SwipeKeyCallback
         ) : this(rootView, callback) {
             button1.setText(swipeKey.key1.code ?: "")
-            button1.animateToPosition(swipeKey.key1.x, swipeKey.key1.y, 500L) { onXyChange(0f, 0f) }
+            button1.animateCenterToPosition(swipeKey.key1.x, swipeKey.key1.y, 300L) { onXyChange(0f, 0f) }
 
             button2.setText(swipeKey.key2.code ?: "")
-            button2.animateToPosition(swipeKey.key2.x, swipeKey.key2.y, 500L) { onXyChange(0f, 0f) }
+            button2.animateCenterToPosition(swipeKey.key2.x, swipeKey.key2.y, 300L) { onXyChange(0f, 0f) }
 
-            val keymapConfig = KeymapConfig(rootView.context)
+            val scale = KeymapConfig(rootView.context).floatingKeysSize
+                .takeIf { it > 0f }?.coerceIn(0.5f, 1.5f) ?: 1f
 
-            button1.frameView.scaleX = keymapConfig.floatingKeysSize
-            button1.frameView.scaleY = keymapConfig.floatingKeysSize
+            button1.frameView.scaleX = scale
+            button1.frameView.scaleY = scale
 
-            button2.frameView.scaleX = keymapConfig.floatingKeysSize
-            button2.frameView.scaleY = keymapConfig.floatingKeysSize
+            button2.frameView.scaleX = scale
+            button2.frameView.scaleY = scale
         }
 
         private fun onXyChange(x: Float, y: Float) {

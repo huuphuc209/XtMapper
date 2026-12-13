@@ -64,7 +64,7 @@ class MouseAimHandlerTest {
     }
 
     @Test
-    fun zeroSwipeDelayResetsSynchronouslyWithoutScheduler() {
+    fun initialEntryInjectsDownDirectlyAndZeroDelayEdgeResetIsSynchronous() {
         val config = KeymapConfig(null).apply { swipeDelayMs = 0 }
         val input = FakeInputInterface(config)
         val scheduler = FakeScheduler()
@@ -76,13 +76,19 @@ class MouseAimHandlerTest {
 
         handler.resetPointer()
         assertEquals(0, scheduler.pending.size)
+        assertEquals(listOf(InputService.DOWN), input.events.map { it.action })
+
+        // Crosses the right edge (> 600), triggering synchronous UP -> DOWN reset.
+        input.events.clear()
+        handler.handleEvent(REL_X, 150) {}
+        assertEquals(0, scheduler.pending.size)
         assertEquals(listOf(InputService.UP, InputService.DOWN), input.events.map { it.action })
         assertEquals(500f, input.events.last().x, 0.01f)
         assertEquals(500f, input.events.last().y, 0.01f)
     }
 
     @Test
-    fun delayedResetCoalescesMovementWithoutDuplicateResets() {
+    fun delayedEdgeResetCoalescesMovementWithoutDuplicateResets() {
         val config = KeymapConfig(null).apply { swipeDelayMs = 10 }
         val input = FakeInputInterface(config)
         val scheduler = FakeScheduler()
@@ -92,8 +98,10 @@ class MouseAimHandlerTest {
             setDimensions(1920, 1080)
         }
 
+        // Initial activation presses down immediately without a stray UP.
         handler.resetPointer()
-        scheduler.runNext()
+        assertEquals(0, scheduler.pending.size)
+        assertEquals(listOf(InputService.DOWN), input.events.map { it.action })
         input.events.clear()
 
         // Crosses the right edge (> 600), triggering a single delayed reset.
@@ -120,7 +128,7 @@ class MouseAimHandlerTest {
     }
 
     @Test
-    fun stopCancelsPendingReset() {
+    fun stopCancelsPendingResetAndOnlyReleasesIfDown() {
         val config = KeymapConfig(null).apply { swipeDelayMs = 10 }
         val input = FakeInputInterface(config)
         val scheduler = FakeScheduler()
@@ -130,7 +138,13 @@ class MouseAimHandlerTest {
             setDimensions(1920, 1080)
         }
 
+        // Stopping before activation does not inject an extra UP.
+        handler.stop()
+        assertTrue(input.events.isEmpty())
+
+        // Activate then hit edge to queue delayed reset.
         handler.resetPointer()
+        handler.handleEvent(REL_X, 150) {}
         assertEquals(1, scheduler.pending.size)
 
         handler.stop()
